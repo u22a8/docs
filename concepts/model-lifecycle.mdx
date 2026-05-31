@@ -10,7 +10,7 @@ A model has a **lifecycle**: a small set of states it moves through from first d
 stateDiagram-v2
     direction LR
     [*] --> draft: create
-    draft --> busy: train / discover
+    draft --> busy: train / discover / synthesize
     busy --> draft: discovery completes
     busy --> ready: training completes
     busy --> failed: run fails
@@ -25,7 +25,7 @@ stateDiagram-v2
 | State | Meaning |
 |-------|---------|
 | `draft` | Created and accepting trait and sample edits. Not yet scorable. |
-| `busy` | An asynchronous operation is running — training, discovery, or a background retrain. The model reports which one. |
+| `busy` | An asynchronous operation is running — training, discovery, synthesis, or a background retrain. The model reports which one. |
 | `ready` | Trained and serving scores against an active [version](/concepts/versions). |
 | `failed` | The last run did not complete. Correct the supervision and train again. |
 | `archived` | Stopped serving. Samples and version history are retained — archiving is not permanent deletion. |
@@ -38,6 +38,7 @@ One pattern drives the states: **create → supervise → train → score**, wit
 - **Trait and sample edits are draft-only.** Adding, changing, or removing traits and explicit samples applies only while the model is a `draft`. Once trained, those edits are no longer accepted — a different standard means a new model, not an edit to a serving one. ([Feedback](/concepts/supervision) still appends samples to a serving model; it adds to the next retrain rather than editing the trained definition.)
 - **Train** moves a draft to `busy`, then to `ready` on success or `failed` on error. This first run is a [cold start](/concepts/training): the model becomes scorable from whatever supervision it has.
 - **[Discovery](/concepts/discovery)** runs on a draft, attaches intrinsic traits, and returns the model to `draft` — ready to train.
+- **[Synthesis](/concepts/samples)** runs on a draft, generates samples, and returns the model to `draft`.
 - **Score** serves the active version of a `ready` model. Scoring stays available throughout a background retrain: the model keeps serving its current version until the new one swaps in atomically, so a request never waits on a run and never sees a half-trained snapshot.
 - **[Feedback](/concepts/supervision)** on a score request records labels for the scored content as new samples, accumulating for the next retrain — **online learning** that does not interrupt scoring.
 
