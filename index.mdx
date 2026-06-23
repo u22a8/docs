@@ -1,9 +1,9 @@
 ---
-title: "U+22A8 documentation"
+title: "U22A8 documentation"
 description: "Score content against trait-scoring models you define from examples — deterministic, with no language model at score time."
 ---
 
-U+22A8 scores content against **models** you define from labelled examples. A model encodes one or more **traits** — axes of judgment such as *clarity* or *intent* — and scoring returns a number per trait, a composite, and the context to interpret it. Scoring is deterministic: the same text and the same model produce the same score every time, and no language model runs at score time.
+U22A8 scores content against **models** you define from labelled examples. A model encodes one or more **traits** — axes of judgment such as *clarity* or *intent* — and scoring returns a number per trait, a composite, and the context to interpret it. Scoring is deterministic: the same text and the same model produce the same score every time, and no language model runs at score time. That same scoring backs a deterministic, OpenAI-compatible [evals endpoint](/evals) that drops into eval frameworks as a judge.
 
 <Columns cols={2}>
   <Card title="Quickstart" icon="bolt" href="/quickstart">
@@ -11,6 +11,9 @@ U+22A8 scores content against **models** you define from labelled examples. A mo
   </Card>
   <Card title="Score card" icon="table-list" href="/concepts/score-card">
     What a score returns — scores, tiers, confidence, headroom.
+  </Card>
+  <Card title="Evals" icon="gavel" href="/evals">
+    A deterministic, OpenAI-compatible judge for MLflow, Braintrust, and more.
   </Card>
   <Card title="REST API" icon="code" href="/api-reference/introduction">
     The resource-shaped `/v1` API: models, samples, training, scoring.

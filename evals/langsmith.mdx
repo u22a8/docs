@@ -1,0 +1,67 @@
+---
+title: "LangSmith / openevals"
+description: "Back a LangChain openevals judge with the deterministic U22A8 endpoint."
+icon: "plug"
+---
+
+`openevals` builds LangChain LLM-as-judge evaluators around a chat model. Construct that chat model against the evals endpoint and the evaluator scores deterministically against a [trait-scoring model](/concepts/models).
+
+<Steps>
+  <Step title="Build a chat model against the endpoint">
+    Use `ChatOpenAI` with the endpoint's base URL and your key. The `model` names the judge in your account — pick a name that does **not** start with `gpt-3` or `gpt-4-` (LangChain downgrades those to tool calling instead of the JSON-schema structured output this endpoint expects).
+
+    ```python
+    import os
+    from langchain_openai import ChatOpenAI
+
+    judge_model = ChatOpenAI(
+        base_url="https://u22a8.ai/eval/v1",
+        api_key=os.environ["U22A8_API_KEY"],
+        model="answer-correctness",
+    )
+    ```
+  </Step>
+  <Step title="Create the evaluator">
+    Pass the chat model as the judge. The prompt is a template — reference the data with `{inputs}` and `{outputs}` (and `{reference_outputs}` when you have a gold answer).
+
+    ```python
+    from openevals.llm import create_llm_as_judge
+
+    correctness = create_llm_as_judge(
+        prompt=(
+            "Is the response a correct, relevant answer to the input?\n"
+            "<input>\n{inputs}\n</input>\n"
+            "<output>\n{outputs}\n</output>"
+        ),
+        judge=judge_model,
+        feedback_key="correctness",
+    )
+    ```
+  </Step>
+  <Step title="Evaluate">
+    ```python
+    result = correctness(
+        inputs="What is the capital of France?",
+        outputs="Paris is the capital of France.",
+    )
+    print(result)
+    ```
+  </Step>
+</Steps>
+
+LangChain requests structured output from OpenAI models with a `response_format` JSON schema, which the endpoint reads directly and fills with the verdict. The evaluator returns the usual feedback dict — a `score` (or boolean) plus a deterministic `comment`.
+
+<Note>
+Use the evaluator in a LangSmith `evaluate()` run the same way: the `judge` chat model carries the endpoint configuration, so the run scores deterministically with nothing else to change.
+</Note>
+
+## Next
+
+<Columns cols={2}>
+  <Card title="How it works" icon="diagram-project" href="/evals/how-it-works">
+    How the endpoint reads a judge and projects the verdict.
+  </Card>
+  <Card title="Endpoint reference" icon="code" href="/evals/reference">
+    Request and response shapes.
+  </Card>
+</Columns>

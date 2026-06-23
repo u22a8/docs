@@ -1,0 +1,68 @@
+---
+title: "TruLens"
+description: "Compute TruLens feedback with the deterministic U22A8 endpoint."
+icon: "plug"
+---
+
+TruLens feedback functions score with an LLM provider. Point a provider at the evals endpoint and a feedback function's score comes from a [trait-scoring model](/concepts/models), deterministically.
+
+<Steps>
+  <Step title="Build a provider against the endpoint">
+    The LiteLLM provider routes straight to a chat-completions endpoint. Prefix the model with `openai/` and pass the base URL.
+
+    ```python
+    import os
+    from trulens.providers.litellm import LiteLLM
+
+    provider = LiteLLM(
+        model_engine="openai/answer-quality",
+        completion_kwargs={
+            "api_base": "https://u22a8.ai/eval/v1",
+            "api_key": os.environ["U22A8_API_KEY"],
+        },
+    )
+    ```
+  </Step>
+  <Step title="Define a feedback function">
+    Use `generate_score` with the endpoint's native 0–100 range so TruLens normalizes the result correctly.
+
+    ```python
+    from trulens.core import Feedback
+
+    def answer_quality(prompt: str, response: str) -> float:
+        return provider.generate_score(
+            system_prompt="Rate how well the response answers the prompt.",
+            user_prompt=f"Prompt: {prompt}\nResponse: {response}",
+            min_score_val=0,
+            max_score_val=100,
+        )
+
+    f_quality = Feedback(answer_quality, name="Answer quality")
+    ```
+  </Step>
+  <Step title="Score a pair">
+    ```python
+    print(f_quality(
+        "What is the capital of France?",
+        "Paris is the capital of France.",
+    ))  # a score in [0, 1]
+    ```
+  </Step>
+</Steps>
+
+`generate_score` requests a single `{score}` object, which the endpoint fills; TruLens normalizes it to `[0, 1]`. The score is deterministic. Attach `f_quality` to a `TruSession`-tracked app the same way as any other feedback.
+
+<Note>
+Use the plain `generate_score`, not the `*_with_cot_reasons` variants — those ask the judge to *write* its reasoning, which the endpoint does not do. Match `min_score_val`/`max_score_val` to the endpoint's 0–100 range; the built-in `relevance`/`groundedness` feedbacks hardcode a 0–3 range and split the input into statements to author, a generative step outside the endpoint's scope. The LiteLLM provider is preferred over the OpenAI provider here because it calls chat-completions directly instead of probing the Responses API first.
+</Note>
+
+## Next
+
+<Columns cols={2}>
+  <Card title="How it works" icon="diagram-project" href="/evals/how-it-works">
+    What the endpoint returns for a judging request.
+  </Card>
+  <Card title="Endpoint reference" icon="code" href="/evals/reference">
+    Request and response shapes.
+  </Card>
+</Columns>

@@ -1,0 +1,72 @@
+---
+title: "Ragas"
+description: "Use the deterministic U22A8 endpoint as the evaluator LLM for Ragas rubric and aspect metrics."
+icon: "plug"
+---
+
+Ragas metrics call an evaluator LLM to judge a sample. Wrap a chat model pointed at the evals endpoint and the rubric and aspect metrics score against a [trait-scoring model](/concepts/models), deterministically.
+
+The endpoint fits Ragas's **single-judgment** metrics — `AspectCritic`, `RubricsScore`, `SimpleCriteriaScore`, and custom criteria metrics. It does **not** fit metrics that generate intermediate text or need embeddings (`Faithfulness`, `ResponseRelevancy`); see [what fits](#what-fits).
+
+<Steps>
+  <Step title="Wrap a chat model as the evaluator">
+    `LangchainLLMWrapper` adapts a LangChain chat model to Ragas. Point it at the endpoint.
+
+    ```python
+    import os
+    from langchain_openai import ChatOpenAI
+    from ragas.llms import LangchainLLMWrapper
+
+    evaluator_llm = LangchainLLMWrapper(
+        ChatOpenAI(
+            model="answer-quality",
+            base_url="https://u22a8.ai/eval/v1",
+            api_key=os.environ["U22A8_API_KEY"],
+            temperature=0,
+        )
+    )
+    ```
+  </Step>
+  <Step title="Score a sample with a single-judgment metric">
+    Pass the evaluator as `llm=` on the metric.
+
+    ```python
+    import asyncio
+    from ragas import SingleTurnSample
+    from ragas.metrics import AspectCritic
+
+    sample = SingleTurnSample(
+        user_input="Where is the Eiffel Tower?",
+        response="The Eiffel Tower is in Paris.",
+    )
+    metric = AspectCritic(
+        name="correctness",
+        definition="Does the response correctly and directly answer the question?",
+        llm=evaluator_llm,
+    )
+    print(asyncio.run(metric.single_turn_ascore(sample)))
+    ```
+  </Step>
+</Steps>
+
+`AspectCritic` returns a binary `0`/`1`; `RubricsScore` and `SimpleCriteriaScore` return a graded score. Each is the endpoint's projection of the model's score onto the metric's schema, and it is deterministic. Pass the same `evaluator_llm` to `ragas.evaluate(dataset, metrics, llm=evaluator_llm)` to score a whole dataset.
+
+## What fits
+
+<Note>
+- **Single-judgment metrics — work.** `AspectCritic`, `RubricsScore`, `SimpleCriteriaScore`, and custom criteria metrics make one judging call over the provided text. The endpoint answers these directly.
+- **Generative / embedding metrics — not supported.** `Faithfulness` first asks the judge to *rewrite* the response into atomic claims; `ResponseRelevancy` asks it to *generate* questions and then needs an embeddings model. Generation and embeddings are outside the endpoint's scope (see [limitations](/evals/how-it-works#edge-cases)).
+
+If structured output misbehaves for an unfamiliar model name, pin `ChatOpenAI(..., model_kwargs={"response_format": {"type": "json_object"}})`.
+</Note>
+
+## Next
+
+<Columns cols={2}>
+  <Card title="How it works" icon="diagram-project" href="/evals/how-it-works">
+    What the endpoint does with a judging request.
+  </Card>
+  <Card title="Endpoint reference" icon="code" href="/evals/reference">
+    Request and response shapes.
+  </Card>
+</Columns>

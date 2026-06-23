@@ -1,12 +1,12 @@
-# U+22A8 — Public Documentation
+# U22A8 — Public Documentation
 
-This repo is the **public documentation site** for u22a8.ai (U+22A8), built on [Mintlify](https://mintlify.com) and deployed to **docs.u22a8.ai**. It is a standalone repo: everything you need to write accurate docs is in this file. The product monorepo and Outline are *optional* verification sources, not dependencies.
+This repo is the **public documentation site** for u22a8.ai (U22A8), built on [Mintlify](https://mintlify.com) and deployed to **docs.u22a8.ai**. It is a standalone repo: everything you need to write accurate docs is in this file. The product monorepo and Outline are *optional* verification sources, not dependencies.
 
 > `AGENTS.md` is a symlink to this file. We use Claude, so `CLAUDE.md` is canonical; the symlink keeps Mintlify's tooling and other agents working.
 
 ## What we are documenting
 
-U+22A8 hosts **trait-scoring models**: you define a standard of judgment from labelled examples, train a model, and score content against it. Scoring is **deterministic** — same text + same model = same score — and runs **no LLM at score time**. That determinism (and the absence of an LLM judge in the hot path) is the core differentiator; lead with it, don't bury it.
+U22A8 hosts **trait-scoring models**: you define a standard of judgment from labelled examples, train a model, and score content against it. Scoring is **deterministic** — same text + same model = same score — and runs **no LLM at score time**. That determinism (and the absence of an LLM judge in the hot path) is the core differentiator; lead with it, don't bury it.
 
 The audience is **anyone integrating or evaluating the platform** — developers calling the API, agents driving the MCP server, people authoring models. Not internal engineers. If a sentence only makes sense to someone who has read our source code, it does not belong here.
 
@@ -56,6 +56,7 @@ The **public programmatic surface is HTTP**: the REST API and the product MCP se
 |---|---|---|
 | **REST API** | `https://u22a8.ai/v1` — resource-shaped, key-authenticated. 16 resource paths under `/v1/models/{handle}/…` (`score`, `compare`, `samples`, `traits`, `train`, `versions`) plus `/v1/extract`. | `api-reference/openapi.json` (snapshot of the live spec) |
 | **Product MCP** | `https://u22a8.ai/mcp` — OAuth (WorkOS) MCP server exposing reading / scoring / authoring / lifecycle tools, and models as readable resources (model-card markdown). | The live server + the tool list below |
+| **Evals endpoint** | `https://u22a8.ai/eval/v1` — OpenAI chat-completions-compatible **judge** surface (DR 041/049). An eval framework's LLM-judge points its `base_url` here; the verdict comes from a trait-scoring model, deterministic, no LLM on the serve path. Separate from `/v1`; deliberately **not** in the OpenAPI snapshot (it isn't a resource-shaped surface). Documented in the **Evals** tab. | The live `api/eval.py` shim + the `evals_wire` request/response contract in the monorepo |
 | **Console** | `https://u22a8.ai/console` — WorkOS magic-link sign-in, **API-key management** (scoped at issuance), per-key usage. Where developers get a key. | The live console |
 | **Authoring schemas** | `model.yaml` + JSONL samples — the published training-input contract (DR 009), at `u22a8.ai/schemas`. | The published JSON Schemas |
 | **TypeScript SDK** | Hand-written HTTP client for `/v1` — **in progress (U22-57)**, not shipped. Document when it lands. | — |
@@ -114,6 +115,7 @@ DR 018 and DR 019 are **accepted** and are this site's foundation. DR 018 §6 pr
 **Target IA** (build toward this; `docs.json` only lists pages that exist):
 
 - **Guides** tab — *Get started* (overview, quickstart, authentication), *How-to* guides, and *Concepts* grouped by domain (Scoring: score card, traits, tiers, breaks, headroom, confidence, composite, score types; Models & training: models, training, supervision, samples, briefs, discovery, calibration, versions/evolution).
+- **Evals** tab — the OpenAI-compatible eval-judge surface (DR 041/049): *Get started* (overview with an integration matrix, the how-it-works concept), integration guides grouped as *Frameworks* (MLflow, LangSmith/openevals, Braintrust/autoevals, DeepEval, Ragas, promptfoo, Inspect AI, OpenAI Evals), *Platforms* (Langfuse, Arize Phoenix, Comet Opik, TruLens), *TypeScript* (Vercel AI SDK, Mastra), and an endpoint *Reference*. Base URL `u22a8.ai/eval/v1` (OpenAI clients append `/chat/completions`); the surface is **not** part of `/v1` and is intentionally outside the OpenAPI snapshot. Lead with determinism (same request → same verdict + same `id`, no LLM on the serve path); describe observable behavior only — never the compile/teaching mechanism. Each integration guide is grounded in the framework's current docs/source **and** our wire contract; integration fit varies — structured-output frameworks drop in, prompt-parse graders (promptfoo, Inspect, OSS openai/evals) need a small adapter, and decomposed/generative metrics are out of scope for a non-generative judge.
 - **API reference** tab — REST API (auto-generated from the OpenAPI snapshot + curated overlays), MCP server, SDK (when shipped), authoring schemas.
 
 The legacy web `/docs` (18 pages on the main site) is the *inspiration* set, not a migration source. Rebuild from first principles per DR 018/019.

@@ -1,0 +1,66 @@
+---
+title: "Vercel AI SDK"
+description: "Use the deterministic U22A8 endpoint as an LLM-as-judge model in the Vercel AI SDK."
+icon: "plug"
+---
+
+The Vercel AI SDK has no built-in eval runner, but it is the standard way to call a judge model from TypeScript. Configure an OpenAI-compatible provider against the evals endpoint and use it as the judge in a test or an eval harness.
+
+<Steps>
+  <Step title="Configure an OpenAI-compatible provider">
+    Use `createOpenAICompatible` — not `createOpenAI`, which assumes OpenAI's own API. Set `supportsStructuredOutputs: true` so the schema reaches the endpoint as a JSON schema.
+
+    ```ts
+    import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
+
+    const u22a8 = createOpenAICompatible({
+      name: "u22a8",
+      baseURL: "https://u22a8.ai/eval/v1",
+      apiKey: process.env.U22A8_API_KEY,
+      supportsStructuredOutputs: true,
+    });
+    ```
+  </Step>
+  <Step title="Judge with a structured verdict">
+    Ask the model for an object that matches a Zod schema.
+
+    ```ts
+    import { generateObject } from "ai";
+    import { z } from "zod";
+
+    const verdict = z.object({
+      score: z.number().min(0).max(100),
+      rationale: z.string(),
+    });
+
+    const { object } = await generateObject({
+      model: u22a8("answer-quality"),
+      schema: verdict,
+      prompt: [
+        "Judge the answer for factual accuracy.",
+        "Question: What is the capital of France?",
+        "Answer: Paris.",
+      ].join("\n"),
+    });
+
+    console.log(object.score, object.rationale);
+    ```
+  </Step>
+</Steps>
+
+The provider sends the Zod schema as a `response_format` JSON schema; the endpoint fills it and the SDK validates the reply. The verdict is deterministic. Drop the same judge model into an eval runner such as [Evalite](https://www.evalite.dev), or a plain Vitest test.
+
+<Note>
+`supportsStructuredOutputs: true` is required — without it the SDK sends `response_format: { type: "json_object" }` with no schema, and the endpoint sees only the shape described in the prompt. On AI SDK 6, `generateObject` still works, though the current form is `generateText` with `output: Output.object({ schema })`. If the endpoint rejects the strict-schema fields the SDK adds, set `strictJsonSchema: false` on the provider.
+</Note>
+
+## Next
+
+<Columns cols={2}>
+  <Card title="Mastra" icon="plug" href="/evals/mastra">
+    Mastra scorers use the same provider.
+  </Card>
+  <Card title="Endpoint reference" icon="code" href="/evals/reference">
+    Request and response shapes.
+  </Card>
+</Columns>

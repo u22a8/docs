@@ -1,0 +1,72 @@
+---
+title: "Inspect AI"
+description: "Score Inspect AI tasks with the deterministic U22A8 endpoint via a custom scorer."
+icon: "plug"
+---
+
+Inspect's built-in model-graded scorers prompt a grader to reason and emit a `GRADE: C/P/I` token, then regex-parse it. The evals endpoint returns a structured verdict instead, so grade with a small **custom scorer** that calls the endpoint and maps its score.
+
+<Steps>
+  <Step title="Point a grader model at the endpoint">
+    Inspect's OpenAI-compatible provider reads `<SERVICE>_BASE_URL` and `<SERVICE>_API_KEY` from a model string of the form `openai-api/<service>/<model>`. Use a service label such as `u22a8`.
+
+    ```bash
+    export U22A8_API_KEY="your-key"
+    export U22A8_BASE_URL="https://u22a8.ai/eval/v1"
+    ```
+  </Step>
+  <Step title="Write a scorer that calls it">
+    ```python
+    from inspect_ai.model import ChatMessageUser, get_model
+    from inspect_ai.scorer import Score, Target, mean, scorer, stderr
+    from inspect_ai.solver import TaskState
+
+    @scorer(metrics=[mean(), stderr()])
+    def u22a8_graded(criterion: str, grader: str = "openai-api/u22a8/answer-quality"):
+        model = get_model(grader)
+
+        async def score(state: TaskState, target: Target) -> Score:
+            prompt = f"{criterion}\n\nResponse:\n{state.output.completion}"
+            result = await model.generate([ChatMessageUser(content=prompt)])
+            raw = result.completion.strip()
+            value = int(raw) / 100 if raw.isdigit() else 0.0
+            return Score(value=value, answer=state.output.completion, explanation=raw)
+
+        return score
+    ```
+  </Step>
+  <Step title="Use it in a task">
+    ```python
+    from inspect_ai import Task, task
+    from inspect_ai.dataset import Sample
+    from inspect_ai.solver import generate
+
+    @task
+    def qa():
+        return Task(
+            dataset=[Sample(input="What is the capital of France?")],
+            solver=generate(),
+            scorer=u22a8_graded("Does the response correctly answer the question?"),
+        )
+    ```
+
+    Run with `inspect eval qa.py --model openai/gpt-4o-mini`. The model under test is separate from the grader.
+  </Step>
+</Steps>
+
+The scorer reads the endpoint's deterministic 0–100 score and normalizes it to Inspect's `[0, 1]` scale, so the grade is reproducible.
+
+<Note>
+The built-in `model_graded_qa` / `model_graded_fact` expect the grader to write reasoning and end with `GRADE: C`, `GRADE: P`, or `GRADE: I`; a reply that doesn't match **silently scores `INCORRECT`**. The endpoint returns a structured verdict, not that token, so the custom scorer above is the reliable route.
+</Note>
+
+## Next
+
+<Columns cols={2}>
+  <Card title="How it works" icon="diagram-project" href="/evals/how-it-works">
+    What the endpoint returns for a judging request.
+  </Card>
+  <Card title="Endpoint reference" icon="code" href="/evals/reference">
+    Request and response shapes.
+  </Card>
+</Columns>

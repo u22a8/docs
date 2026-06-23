@@ -1,0 +1,78 @@
+---
+title: "Mastra"
+description: "Judge Mastra scorers with the deterministic U22A8 endpoint."
+icon: "plug"
+---
+
+Mastra **scorers** evaluate an agent's output with a judge model. Point a scorer's judge at the evals endpoint and its verdict comes from a [trait-scoring model](/concepts/models), deterministically. A scorer's judge accepts an inline OpenAI-compatible config, so no extra provider import is needed.
+
+The endpoint fits **custom scorers** whose judging step returns a closed schema (a label, boolean, or number). Built-in decomposed scorers (`createAnswerRelevancyScorer`, `createFaithfulnessScorer`) extract and generate intermediate text, which the endpoint does not do; see [what fits](#what-fits).
+
+<Steps>
+  <Step title="Describe the judge">
+    `MastraModelConfig` accepts an inline config. Note the base URL field is `url`, and `id` is a `provider/model` string.
+
+    ```ts
+    const u22a8Judge = {
+      id: "u22a8/answer-quality",
+      url: "https://u22a8.ai/eval/v1",
+      apiKey: process.env.U22A8_API_KEY!,
+    } as const;
+    ```
+  </Step>
+  <Step title="Build a custom scorer">
+    Judge with a closed `outputSchema`, then turn the judgment into a score.
+
+    ```ts
+    import { createScorer } from "@mastra/core/evals";
+    import { z } from "zod";
+
+    const professionalTone = createScorer({
+      id: "professional-tone",
+      description: "Judges whether a reply is professional in tone",
+      type: "agent",
+      judge: {
+        model: u22a8Judge,
+        instructions: "You evaluate whether a reply is professional in tone.",
+      },
+    })
+      .analyze({
+        description: "Assess tone",
+        outputSchema: z.object({ professional: z.boolean() }),
+        createPrompt: ({ run }) =>
+          `Is this reply professional in tone? Answer per the schema.\n\n${run.output}`,
+      })
+      .generateScore(({ results }) =>
+        results.analyzeStepResult.professional ? 1 : 0,
+      );
+    ```
+  </Step>
+  <Step title="Run it">
+    ```ts
+    const result = await professionalTone.run({
+      input: { inputMessages: [{ role: "user", content: "Where do I file expenses?" }] },
+      output: [{ role: "assistant", content: "Submit them in the portal under Finance." }],
+    });
+    console.log(result.score);
+    ```
+  </Step>
+</Steps>
+
+The judging step sends a closed JSON schema; the endpoint returns a value matching it, and `generateScore` maps that to a number. Attach the scorer to an agent under `scorers: { ... }` with a `sampling` rate to score live runs.
+
+## What fits
+
+<Note>
+Keep judging steps to closed schemas (booleans, enums, numbers). Built-in scorers such as `createAnswerRelevancyScorer` first ask the judge to *extract* a list of statements and end with a free-text `generateReason` step — generation the endpoint does not do (see [limitations](/evals/how-it-works#edge-cases)). A custom scorer that omits `generateReason` keeps everything within the endpoint's reach.
+</Note>
+
+## Next
+
+<Columns cols={2}>
+  <Card title="Vercel AI SDK" icon="plug" href="/evals/vercel-ai-sdk">
+    The provider Mastra scorers build on.
+  </Card>
+  <Card title="Endpoint reference" icon="code" href="/evals/reference">
+    Request and response shapes.
+  </Card>
+</Columns>

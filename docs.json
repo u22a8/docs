@@ -1,150 +1,179 @@
 {
-  "$schema": "https://mintlify.com/docs.json",
-  "theme": "mint",
-  "name": "U+22A8",
-  "description": "Documentation for u22a8.ai — deterministic trait-scoring models. Define a standard of judgment from examples, train, and score content over a REST API and an MCP server.",
-  "colors": {
-    "primary": "#e2462c",
-    "light": "#e2462c",
-    "dark": "#e2462c"
-  },
-  "background": {
-    "color": {
-      "light": "#efe7d6",
-      "dark": "#14110c"
-    }
-  },
-  "appearance": {
-    "default": "system",
-    "strict": false
-  },
-  "favicon": "/favicon.svg",
-  "logo": {
-    "light": "/logo/light.svg",
-    "dark": "/logo/dark.svg",
-    "href": "https://u22a8.ai"
-  },
-  "fonts": {
-    "family": "Inter"
-  },
-  "navigation": {
-    "tabs": [
-      {
-        "tab": "Guides",
-        "groups": [
-          {
-            "group": "Get started",
-            "pages": [
-              "index",
-              "quickstart",
-              "authentication"
-            ]
-          },
-          {
-            "group": "Scoring",
-            "pages": [
-              "concepts/score-card",
-              "concepts/traits",
-              "concepts/score-types",
-              "concepts/tiers",
-              "concepts/confidence",
-              "concepts/composite"
-            ]
-          },
-          {
-            "group": "Models & training",
-            "pages": [
-              "concepts/models",
-              "concepts/model-lifecycle",
-              "concepts/training",
-              "concepts/supervision",
-              "concepts/samples",
-              "concepts/briefs",
-              "concepts/discovery",
-              "concepts/versions"
-            ]
-          }
-        ]
-      },
-      {
-        "tab": "API reference",
-        "groups": [
-          {
-            "group": "Overview",
-            "pages": [
-              "api-reference/introduction"
-            ]
-          },
-          {
-            "group": "Endpoints",
-            "openapi": "api-reference/openapi.json"
-          },
-          {
-            "group": "MCP server",
-            "pages": [
-              "api-reference/mcp"
-            ]
-          },
-          {
-            "group": "Authoring schemas",
-            "pages": [
-              "api-reference/authoring-schemas"
-            ]
-          }
-        ]
-      }
-    ],
-    "global": {
-      "anchors": [
-        {
-          "anchor": "Home",
-          "href": "https://u22a8.ai",
-          "icon": "house"
-        },
-        {
-          "anchor": "Research",
-          "href": "https://u22a8.ai/research",
-          "icon": "flask"
+    "$schema": "https://mintlify.com/docs.json",
+    "theme": "mint",
+    "name": "U22A8",
+    "description": "Documentation for u22a8.ai — deterministic trait-scoring models. Define a standard of judgment from examples, train, and score content over a REST API and an MCP server.",
+    "colors": {
+        "primary": "#e2462c",
+        "light": "#e2462c",
+        "dark": "#e2462c"
+    },
+    "background": {
+        "color": {
+            "light": "#efe7d6",
+            "dark": "#14110c"
         }
-      ]
-    }
-  },
-  "api": {
-    "playground": {
-      "display": "interactive"
-    }
-  },
-  "contextual": {
-    "options": [
-      "copy",
-      "view",
-      "claude",
-      "chatgpt",
-      "mcp",
-      "cursor",
-      "vscode"
-    ]
-  },
-  "navbar": {
-    "links": [
-      {
-        "label": "Home",
+    },
+    "appearance": {
+        "default": "system",
+        "strict": false
+    },
+    "favicon": "/favicon.svg",
+    "logo": {
+        "light": "/logo/light.svg",
+        "dark": "/logo/dark.svg",
         "href": "https://u22a8.ai"
-      }
-    ],
-    "primary": {
-      "type": "button",
-      "label": "Console",
-      "href": "https://u22a8.ai/console"
+    },
+    "fonts": {
+        "family": "Inter"
+    },
+    "navigation": {
+        "tabs": [
+            {
+                "tab": "Guides",
+                "groups": [
+                    {
+                        "group": "Get started",
+                        "pages": ["index", "quickstart", "authentication"]
+                    },
+                    {
+                        "group": "Scoring",
+                        "pages": [
+                            "concepts/score-card",
+                            "concepts/traits",
+                            "concepts/score-types",
+                            "concepts/tiers",
+                            "concepts/confidence",
+                            "concepts/composite"
+                        ]
+                    },
+                    {
+                        "group": "Models & training",
+                        "pages": [
+                            "concepts/models",
+                            "concepts/model-lifecycle",
+                            "concepts/training",
+                            "concepts/supervision",
+                            "concepts/samples",
+                            "concepts/briefs",
+                            "concepts/discovery",
+                            "concepts/versions"
+                        ]
+                    }
+                ]
+            },
+            {
+                "tab": "Evals",
+                "groups": [
+                    {
+                        "group": "Get started",
+                        "pages": ["evals/index", "evals/how-it-works"]
+                    },
+                    {
+                        "group": "Frameworks",
+                        "pages": [
+                            "evals/mlflow",
+                            "evals/langsmith",
+                            "evals/braintrust",
+                            "evals/deepeval",
+                            "evals/ragas",
+                            "evals/promptfoo",
+                            "evals/inspect",
+                            "evals/openai-evals"
+                        ]
+                    },
+                    {
+                        "group": "Platforms",
+                        "pages": [
+                            "evals/langfuse",
+                            "evals/phoenix",
+                            "evals/opik",
+                            "evals/trulens"
+                        ]
+                    },
+                    {
+                        "group": "TypeScript",
+                        "pages": ["evals/vercel-ai-sdk", "evals/mastra"]
+                    },
+                    {
+                        "group": "Reference",
+                        "pages": ["evals/reference"]
+                    }
+                ]
+            },
+            {
+                "tab": "API reference",
+                "groups": [
+                    {
+                        "group": "Overview",
+                        "pages": ["api-reference/introduction"]
+                    },
+                    {
+                        "group": "Endpoints",
+                        "openapi": "api-reference/openapi.json"
+                    },
+                    {
+                        "group": "MCP server",
+                        "pages": ["api-reference/mcp"]
+                    },
+                    {
+                        "group": "Authoring schemas",
+                        "pages": ["api-reference/authoring-schemas"]
+                    }
+                ]
+            }
+        ],
+        "global": {
+            "anchors": [
+                {
+                    "anchor": "Home",
+                    "href": "https://u22a8.ai",
+                    "icon": "house"
+                },
+                {
+                    "anchor": "Research",
+                    "href": "https://u22a8.ai/research",
+                    "icon": "flask"
+                }
+            ]
+        }
+    },
+    "api": {
+        "playground": {
+            "display": "interactive"
+        }
+    },
+    "contextual": {
+        "options": [
+            "copy",
+            "view",
+            "claude",
+            "chatgpt",
+            "mcp",
+            "cursor",
+            "vscode"
+        ]
+    },
+    "navbar": {
+        "links": [
+            {
+                "label": "Home",
+                "href": "https://u22a8.ai"
+            }
+        ],
+        "primary": {
+            "type": "button",
+            "label": "Console",
+            "href": "https://u22a8.ai/console"
+        }
+    },
+    "search": {
+        "prompt": "Search the docs"
+    },
+    "footer": {
+        "socials": {
+            "github": "https://github.com/u22a8",
+            "website": "https://u22a8.ai"
+        }
     }
-  },
-  "search": {
-    "prompt": "Search the docs"
-  },
-  "footer": {
-    "socials": {
-      "github": "https://github.com/u22a8",
-      "website": "https://u22a8.ai"
-    }
-  }
 }

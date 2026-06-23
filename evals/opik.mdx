@@ -1,0 +1,54 @@
+---
+title: "Comet Opik"
+description: "Use the deterministic U22A8 endpoint as the judge model for Opik's verdict-parsing metrics."
+icon: "plug"
+---
+
+Opik's LLM-as-a-judge metrics take a `model` argument. Point it at the evals endpoint through LiteLLM and the metric's verdict comes from a [trait-scoring model](/concepts/models), deterministically.
+
+The endpoint fits Opik's **verdict-parsing** metrics — `Hallucination`, `Moderation`, `AnswerRelevance` — which request a `{score, reason}` object and parse it. It does **not** fit `GEval`, which asks the judge to generate evaluation steps first.
+
+<Steps>
+  <Step title="Point the judge at the endpoint">
+    Opik routes model strings through LiteLLM. Use the `openai/` prefix and set the standard OpenAI environment variables.
+
+    ```python
+    import os
+
+    os.environ["OPENAI_API_KEY"] = os.environ["U22A8_API_KEY"]
+    os.environ["OPENAI_BASE_URL"] = "https://u22a8.ai/eval/v1"
+    ```
+  </Step>
+  <Step title="Score with a metric">
+    Pass the `openai/<handle>` model to a verdict-parsing metric.
+
+    ```python
+    from opik.evaluation.metrics import Hallucination
+
+    metric = Hallucination(model="openai/answer-quality")
+    result = metric.score(
+        input="What is the capital of France?",
+        output="The capital of France is Berlin.",
+        context=["France is a country in Europe. Its capital is Paris."],
+    )
+    print(result.value, result.reason)
+    ```
+  </Step>
+</Steps>
+
+Opik sends each metric's schema to the endpoint as a `response_format`; the endpoint fills it and the metric reads `result.value` and `result.reason`. The verdict is deterministic.
+
+<Note>
+Use the verdict-parsing metrics (`Hallucination`, `Moderation`, `AnswerRelevance`). `GEval` first asks the judge to *generate* a chain of evaluation steps — generation the endpoint does not do (see [limitations](/evals/how-it-works#edge-cases)). Each metric declares its own `{score, reason}` shape, which the endpoint produces from its score and a deterministic rationale.
+</Note>
+
+## Next
+
+<Columns cols={2}>
+  <Card title="How it works" icon="diagram-project" href="/evals/how-it-works">
+    What the endpoint returns for a judging request.
+  </Card>
+  <Card title="Endpoint reference" icon="code" href="/evals/reference">
+    Request and response shapes.
+  </Card>
+</Columns>

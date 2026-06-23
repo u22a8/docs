@@ -1,0 +1,50 @@
+---
+title: "Braintrust / autoevals"
+description: "Run Braintrust autoevals scorers against the deterministic U22A8 judge endpoint."
+icon: "plug"
+---
+
+Braintrust's `autoevals` scorers are model-graded: they issue a function-calling chat request and read the chosen category back. Point them at the evals endpoint and the category comes from a [trait-scoring model](/concepts/models), deterministically.
+
+<Steps>
+  <Step title="Point the OpenAI client at the endpoint">
+    `autoevals` honors the standard OpenAI environment variables.
+
+    ```bash
+    export OPENAI_BASE_URL="https://u22a8.ai/eval/v1"
+    export OPENAI_API_KEY="$U22A8_API_KEY"
+    ```
+  </Step>
+  <Step title="Run a scorer">
+    Use a built-in or a templated classifier as usual.
+
+    ```python
+    from autoevals import Factuality
+
+    scorer = Factuality(model="gpt-4o")  # see the note on model names below
+    result = scorer(
+        output="The Sorcerer's Stone",
+        expected="Harry Potter and the Philosopher's Stone",
+        input="Name the first Harry Potter film.",
+    )
+    print(result.score, result.metadata)
+    ```
+  </Step>
+</Steps>
+
+`autoevals` scorers ask the judge for a category through a `select_choice` function call; the endpoint returns the category and the scorer's `choice_scores` map turns it into the numeric `.score`. When a scorer puts `choice_scores` on the wire, the endpoint reads it as the **order** of the categories and buckets its score across them.
+
+<Note>
+Set `model` (or call `init(default_model=...)`) to a name that does **not** start with `gpt-5`. `autoevals` routes `gpt-5*` names — including its current default, `gpt-5-mini` — to the OpenAI **Responses** API, a different surface than this endpoint serves; any other name (such as `gpt-4o`) uses **Chat Completions**, which it implements. The name only groups the judge in your account — a judge is identified by its criteria, so distinct scorers stay distinct and deterministic even under a shared label.
+</Note>
+
+## Next
+
+<Columns cols={2}>
+  <Card title="How it works" icon="diagram-project" href="/evals/how-it-works">
+    Tool-call requests and how the category is chosen.
+  </Card>
+  <Card title="Endpoint reference" icon="code" href="/evals/reference">
+    The tool-call request and response shapes.
+  </Card>
+</Columns>

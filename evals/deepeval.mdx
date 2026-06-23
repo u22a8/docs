@@ -1,0 +1,105 @@
+---
+title: "DeepEval"
+description: "Use the deterministic U22A8 endpoint as DeepEval's judge model for single-shot scoring metrics."
+icon: "plug"
+---
+
+DeepEval reaches its judge through a model class. A small wrapper points that class at the evals endpoint, so a metric's verdict comes from a [trait-scoring model](/concepts/models) instead of a generated LLM response.
+
+Because the endpoint **judges** but does not **generate**, it fits DeepEval's single-shot scoring metrics — `GEval` with explicit steps, and custom metrics you write. It does **not** fit the decomposed metrics (`AnswerRelevancyMetric`, `FaithfulnessMetric`, the contextual metrics) whose first step asks the judge to *generate* a list of claims or statements; see [the limitation](#what-works) below.
+
+<Steps>
+  <Step title="Define a judge model">
+    Subclass `DeepEvalBaseLLM`. DeepEval passes each metric's schema into `generate`, so forward it to the endpoint as a `response_format` and validate the reply against it.
+
+    ```python
+    import os, json
+    from openai import OpenAI
+    from pydantic import BaseModel
+    from deepeval.models import DeepEvalBaseLLM
+
+    class U22A8Judge(DeepEvalBaseLLM):
+        def __init__(self, model: str = "answer-quality"):
+            self.model = model
+            self.client = OpenAI(
+                base_url="https://u22a8.ai/eval/v1",
+                api_key=os.environ["U22A8_API_KEY"],
+            )
+
+        def load_model(self):
+            return self.client
+
+        def get_model_name(self) -> str:
+            return self.model
+
+        def generate(self, prompt: str, schema: type[BaseModel]) -> BaseModel:
+            completion = self.client.chat.completions.create(
+                model=self.model,
+                messages=[{"role": "user", "content": prompt}],
+                response_format={
+                    "type": "json_schema",
+                    "json_schema": {"name": schema.__name__, "schema": schema.model_json_schema()},
+                },
+            )
+            data = json.loads(completion.choices[0].message.content)
+            return schema.model_validate(data)
+
+        async def a_generate(self, prompt: str, schema: type[BaseModel]) -> BaseModel:
+            return self.generate(prompt, schema)
+    ```
+  </Step>
+  <Step title="Score with GEval">
+    Pass the judge as the metric's `model`. Provide `evaluation_steps` so `GEval` scores in a single pass instead of generating a rubric first.
+
+    ```python
+    from deepeval.metrics import GEval
+    from deepeval.test_case import LLMTestCase, LLMTestCaseParams
+
+    judge = U22A8Judge(model="answer-quality")
+
+    correctness = GEval(
+        name="Correctness",
+        evaluation_steps=[
+            "Check whether the output factually answers the input.",
+            "Penalize contradictions with the input.",
+        ],
+        evaluation_params=[LLMTestCaseParams.INPUT, LLMTestCaseParams.ACTUAL_OUTPUT],
+        model=judge,
+    )
+    ```
+  </Step>
+  <Step title="Run it">
+    ```python
+    test_case = LLMTestCase(
+        input="What is the capital of France?",
+        actual_output="Paris is the capital of France.",
+    )
+    correctness.measure(test_case)
+    print(correctness.score, correctness.reason)
+    ```
+  </Step>
+</Steps>
+
+The wrapper hands DeepEval's schema to the endpoint as a JSON schema; the endpoint fills the verdict and rationale fields and returns JSON the metric validates. The verdict is deterministic and reproducible.
+
+## What works
+
+<Note>
+Metrics differ in what they ask the judge to do:
+
+- **Single-shot scoring — works.** `GEval` (with `evaluation_steps`) and custom metrics send one prompt and read back one score. The endpoint answers these directly.
+- **Decomposed metrics — not supported.** `AnswerRelevancyMetric`, `FaithfulnessMetric`, `ContextualPrecisionMetric`, `SummarizationMetric`, and similar first ask the judge to *generate* a list of claims, statements, or questions. Generation is outside the endpoint's scope (see [limitations](/evals/how-it-works#edge-cases)), so these metrics error against a non-generative judge.
+
+The `deepeval set-local-model` CLI is an alternative wiring path, but it does not hand the endpoint the metric's schema — it expects the model to emit schema-shaped JSON unprompted — so the wrapper above is the reliable route.
+</Note>
+
+## Next
+
+<Columns cols={2}>
+  <Card title="How it works" icon="diagram-project" href="/evals/how-it-works">
+    What the endpoint does and doesn't do.
+  </Card>
+  <Card title="Endpoint reference" icon="code" href="/evals/reference">
+    Request and response shapes.
+  </Card>
+</Columns>

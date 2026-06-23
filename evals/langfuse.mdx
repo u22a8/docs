@@ -1,0 +1,55 @@
+---
+title: "Langfuse"
+description: "Score Langfuse traces with the deterministic U22A8 endpoint."
+icon: "plug"
+---
+
+Langfuse records scores against traces. The most reliable way to score with the evals endpoint is to call it from your code and write the result back as a Langfuse **score** — this works regardless of how Langfuse's managed evaluators invoke a model.
+
+<Steps>
+  <Step title="Score a trace and write the result back">
+    Call the endpoint with an OpenAI client, then attach the result with `create_score`.
+
+    ```python
+    import os
+    from langfuse import Langfuse
+    from openai import OpenAI
+
+    langfuse = Langfuse()  # LANGFUSE_PUBLIC_KEY / LANGFUSE_SECRET_KEY / LANGFUSE_HOST
+    judge = OpenAI(base_url="https://u22a8.ai/eval/v1", api_key=os.environ["U22A8_API_KEY"])
+
+    completion = judge.chat.completions.create(
+        model="answer-quality",
+        messages=[
+            {"role": "system", "content": "Rate how clear and well-supported the response is."},
+            {"role": "user", "content": response_text},
+        ],
+    )
+    score = int(completion.choices[0].message.content.strip()) / 100
+
+    langfuse.create_score(
+        trace_id=trace_id,
+        name="clarity",
+        value=score,
+        data_type="NUMERIC",
+    )
+    ```
+  </Step>
+</Steps>
+
+The score is deterministic, so re-scoring a trace is reproducible. Pull traces to score in batch with `langfuse.api.trace.list(...)`, or call `langfuse.score_current_trace(name=..., value=...)` inside an `@observe`-decorated run. (`create_score` is the Python SDK **v3** API; SDK v2 used `langfuse.score(...)`.)
+
+<Note>
+Langfuse's **managed LLM-as-a-judge** evaluators are also an option: add an **LLM Connection** (Project Settings → LLM Connections) with the **OpenAI** adapter, Base URL `https://u22a8.ai/eval/v1`, your key, and the model handle entered under **Custom model names**. Managed evaluators extract the verdict through an OpenAI **tool call**, which the endpoint supports — but the SDK path above avoids that dependency and is the simpler place to start.
+</Note>
+
+## Next
+
+<Columns cols={2}>
+  <Card title="How it works" icon="diagram-project" href="/evals/how-it-works">
+    What the endpoint returns for a judging request.
+  </Card>
+  <Card title="Endpoint reference" icon="code" href="/evals/reference">
+    Request and response shapes.
+  </Card>
+</Columns>

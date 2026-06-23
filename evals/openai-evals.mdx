@@ -1,0 +1,53 @@
+---
+title: "OpenAI Evals"
+description: "Use the deterministic U22A8 endpoint as the grader in the open-source openai/evals framework."
+icon: "plug"
+---
+
+The open-source [`openai/evals`](https://github.com/openai/evals) framework can use the evals endpoint as a model-graded grader. The grader is the **last** completion function passed to `oaieval`; register the endpoint as a completion function and point it at the endpoint.
+
+<Warning>
+OpenAI's **hosted** Evals API is a different product: its model graders are restricted to OpenAI-hosted models with no custom base URL, and the platform is being retired (read-only 2026-10-31, shutdown 2026-11-30). A custom judge is not possible there — use the open-source framework below.
+</Warning>
+
+<Steps>
+  <Step title="Register the endpoint as a completion function">
+    Add a YAML entry to your registry (e.g. `evals/registry/completion_fns/u22a8.yaml`). The `api_base` arg sets the client's base URL — `OPENAI_BASE_URL` does **not** redirect a completion function.
+
+    ```yaml
+    u22a8/judge:
+      class: evals.completion_fns.openai:OpenAIChatCompletionFn
+      args:
+        model: answer-quality
+        api_base: https://u22a8.ai/eval/v1
+    ```
+
+    Set the key in the environment the OpenAI client reads:
+
+    ```bash
+    export OPENAI_API_KEY="$U22A8_API_KEY"
+    ```
+  </Step>
+  <Step title="Run a model-graded eval with the endpoint as grader">
+    ```bash
+    oaieval gpt-4o-mini,u22a8/judge <your-modelgraded-eval>
+    ```
+
+    The first completion function is the system under test; the last (`u22a8/judge`) grades.
+  </Step>
+</Steps>
+
+<Note>
+Model-graded specs parse a **choice token** (a letter from `choice_strings`, or `Yes`/`No`) out of the grader's free-text reply — use an answer-only (`classify`) spec, not `cot_classify`, which expects generated reasoning. Because the endpoint returns a score rather than free text, wrap it in a custom completion function that maps the score to the spec's choices when the stock parse doesn't line up.
+</Note>
+
+## Next
+
+<Columns cols={2}>
+  <Card title="How it works" icon="diagram-project" href="/evals/how-it-works">
+    What the endpoint returns for a judging request.
+  </Card>
+  <Card title="Endpoint reference" icon="code" href="/evals/reference">
+    Request and response shapes.
+  </Card>
+</Columns>

@@ -1,0 +1,63 @@
+---
+title: "Arize Phoenix"
+description: "Use the deterministic U22A8 endpoint as the judge for a Phoenix classification evaluator."
+icon: "plug"
+---
+
+Phoenix's `phoenix.evals` library scores with an `LLM` wrapper. Point it at the evals endpoint and a classification evaluator's label comes from a [trait-scoring model](/concepts/models), deterministically. This guide targets the current `arize-phoenix-evals` (3.x) API.
+
+<Steps>
+  <Step title="Point the LLM wrapper at the endpoint">
+    `base_url` and `api_key` are forwarded to the OpenAI client through the wrapper's keyword arguments.
+
+    ```python
+    import os
+    from phoenix.evals import LLM
+
+    llm = LLM(
+        provider="openai",
+        model="answer-quality",
+        base_url="https://u22a8.ai/eval/v1",
+        api_key=os.environ["U22A8_API_KEY"],
+    )
+    ```
+  </Step>
+  <Step title="Build a classifier">
+    `choices` are the labels the judge picks from. Turn off the generated explanation so the judge returns a label only.
+
+    ```python
+    from phoenix.evals import create_classifier
+
+    clarity = create_classifier(
+        name="clarity",
+        llm=llm,
+        prompt_template="Judge the clarity of the text.\n\nText: {text}",
+        choices={"clear": 1.0, "unclear": 0.0},
+    )
+    clarity.include_explanation = False
+    ```
+  </Step>
+  <Step title="Evaluate">
+    ```python
+    result = clarity.evaluate({"text": "The deployment completed in under two minutes."})
+    print(result[0].label, result[0].score)
+    ```
+  </Step>
+</Steps>
+
+Phoenix asks for a JSON object whose label is constrained to `choices`; the endpoint returns one of them, and the `choices` map turns it into a score. The label is deterministic. Score a whole frame with `evaluate_dataframe(dataframe=df, evaluators=[clarity])`.
+
+<Note>
+Set `include_explanation = False`. By default Phoenix adds a required `explanation` field that asks the judge to *write* its reasoning, which the endpoint does not do (see [limitations](/evals/how-it-works#edge-cases)). The labels in `choices` must match the categories the endpoint returns. A `dict` of `choices` routes through tool calling and a plain list uses JSON-schema structured output — both are shapes the endpoint supports.
+</Note>
+
+## Next
+
+<Columns cols={2}>
+  <Card title="How it works" icon="diagram-project" href="/evals/how-it-works">
+    What the endpoint returns for a judging request.
+  </Card>
+  <Card title="Endpoint reference" icon="code" href="/evals/reference">
+    Request and response shapes.
+  </Card>
+</Columns>

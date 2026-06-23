@@ -1,0 +1,93 @@
+---
+title: "promptfoo"
+description: "Grade promptfoo assertions with the deterministic U22A8 endpoint via a custom provider."
+icon: "plug"
+---
+
+promptfoo's model-graded assertions (`llm-rubric`, `factuality`, `g-eval`) prompt a grader for a specific JSON or text shape and parse the reply — they do not request structured output. The cleanest way to grade with the evals endpoint is a small **custom provider** that calls it and returns the shape promptfoo expects.
+
+<Steps>
+  <Step title="Write a grader provider">
+    The provider calls the endpoint, reads the deterministic score, and returns promptfoo's `{pass, score, reason}` rubric shape.
+
+    ```javascript
+    // u22a8-grader.js
+    const OpenAI = require("openai");
+
+    const client = new OpenAI({
+      baseURL: "https://u22a8.ai/eval/v1",
+      apiKey: process.env.U22A8_API_KEY,
+    });
+
+    class U22A8Grader {
+      id() {
+        return "u22a8-grader";
+      }
+      async callApi(prompt) {
+        const completion = await client.chat.completions.create({
+          model: "answer-quality",
+          messages: [{ role: "user", content: prompt }],
+        });
+        const raw = completion.choices[0].message.content.trim();
+        const score = Number(raw) / 100; // the endpoint returns a 0–100 score
+        return {
+          output: JSON.stringify({
+            pass: score >= 0.5,
+            score,
+            reason: `Scored ${raw}/100.`,
+          }),
+        };
+      }
+    }
+
+    module.exports = U22A8Grader;
+    ```
+  </Step>
+  <Step title="Set it as the grader">
+    Override the grader on `defaultTest` (or per assertion) with `file://`.
+
+    ```yaml
+    # promptfooconfig.yaml
+    providers:
+      - openai:chat:gpt-4o-mini        # the system under test
+
+    defaultTest:
+      options:
+        provider: file://u22a8-grader.js
+
+    prompts:
+      - "Answer concisely: {{question}}"
+
+    tests:
+      - vars: { question: "Who wrote Hamlet?" }
+        assert:
+          - type: llm-rubric
+            value: "Correctly attributes Hamlet to Shakespeare."
+    ```
+  </Step>
+  <Step title="Run">
+    ```bash
+    export U22A8_API_KEY="your-key"
+    npx promptfoo@latest eval
+    ```
+
+    The grade for each test is in `gradingResult` (`pass`, `score`, `reason`) — view it with `promptfoo view` or read `results.json`.
+  </Step>
+</Steps>
+
+Because the score is deterministic, the grade is reproducible across runs.
+
+<Note>
+Pointing the stock `openai:chat:` grader straight at the endpoint does **not** work: promptfoo prompts the grader for rubric JSON and text-parses the reply, while the endpoint returns a bare score the matchers can't parse. The custom provider does the small mapping. Adapt `callApi`'s return shape for other assertion types — `factuality` expects a `(A)`–`(E)` category, `g-eval` a `{score, reason}` object.
+</Note>
+
+## Next
+
+<Columns cols={2}>
+  <Card title="How it works" icon="diagram-project" href="/evals/how-it-works">
+    What the endpoint returns for a judging request.
+  </Card>
+  <Card title="Endpoint reference" icon="code" href="/evals/reference">
+    Request and response shapes.
+  </Card>
+</Columns>

@@ -1,4 +1,4 @@
-# U+22A8 docs
+# U22A8 docs
 
 Public documentation for [u22a8.ai](https://u22a8.ai), built on [Mintlify](https://mintlify.com) and deployed to **docs.u22a8.ai**.
 

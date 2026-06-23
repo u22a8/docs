@@ -1,0 +1,216 @@
+---
+title: "Endpoint reference"
+description: "The OpenAI-compatible evals endpoint: request fields, response shape, and failure modes."
+icon: "code"
+---
+
+The evals endpoint accepts an OpenAI **chat completions** request, scores the content against a [trait-scoring model](/concepts/models), and returns the verdict as a `chat.completion`. It is the transport-level form of the [eval judge](/evals/how-it-works).
+
+## Base URL
+
+```
+https://u22a8.ai/eval/v1
+```
+
+An OpenAI client points its `base_url` here and appends `/chat/completions` itself. Both `POST /eval/v1/chat/completions` and `POST /eval/v1` are accepted and behave identically.
+
+## Authentication
+
+Send your API key as a bearer token on every request:
+
+```http
+Authorization: Bearer <U22A8_API_KEY>
+```
+
+Issue keys in the [console](https://u22a8.ai/console). With an OpenAI client, set the key as the client's `api_key`; the client forwards it as the bearer token. See [Authentication](/authentication).
+
+## Request
+
+A standard chat completions body. The endpoint reads the fields below; other OpenAI fields (such as `temperature`) are accepted and ignored, since the verdict is deterministic.
+
+<ParamField body="model" type="string" required>
+  Names the judge within your account. Common OpenAI-style prefixes (`openai:/`, `openai/`, `openai:`) are stripped. Use a stable, descriptive name per distinct judge.
+</ParamField>
+
+<ParamField body="messages" type="array" required>
+  The judge prompt. The **system** message (or the user message, if there is no system message) carries the criteria; the **user** message carries the content under judgment. MLflow's `outputs:` / `inputs:` / `expectations:` envelope inside the user message is recognized.
+</ParamField>
+
+<ParamField body="response_format" type="object">
+  A `json_schema` response format. The verdict is returned as a JSON object in the message content, matching the declared schema.
+</ParamField>
+
+<ParamField body="tools" type="array">
+  Function tools (or the legacy `functions` array). The verdict is returned as a `tool_calls` entry whose `arguments` match the function's `parameters` schema.
+</ParamField>
+
+<ParamField body="choice_scores" type="object">
+  An optional label → number map (the Braintrust convention). When present on the wire, it tells the endpoint that the verdict's categories are **ordered**, so the score buckets across them in that order.
+</ParamField>
+
+With no schema and no tools, the request is a **direct** judge: the verdict comes back as a bare value (a number or a label) in the message content.
+
+### Example
+
+<CodeGroup>
+```bash curl
+curl https://u22a8.ai/eval/v1/chat/completions \
+  -H "Authorization: Bearer $U22A8_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "tone",
+    "messages": [
+      {"role": "system", "content": "Classify the tone of the response as one of: rude, neutral, polite."},
+      {"role": "user", "content": "outputs: {\"answer\": \"I would be happy to help. Let us take it step by step.\"}"}
+    ],
+    "response_format": {
+      "type": "json_schema",
+      "json_schema": {
+        "name": "judge",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "result": {"type": "string", "enum": ["rude", "neutral", "polite"]},
+            "rationale": {"type": "string"}
+          },
+          "required": ["result", "rationale"]
+        }
+      }
+    }
+  }'
+```
+
+```python Python (OpenAI SDK)
+import os
+from openai import OpenAI
+
+client = OpenAI(
+    base_url="https://u22a8.ai/eval/v1",
+    api_key=os.environ["U22A8_API_KEY"],
+)
+
+completion = client.chat.completions.create(
+    model="tone",
+    messages=[
+        {"role": "system", "content": "Classify the tone of the response as one of: rude, neutral, polite."},
+        {"role": "user", "content": 'outputs: {"answer": "I would be happy to help. Let us take it step by step."}'},
+    ],
+    response_format={
+        "type": "json_schema",
+        "json_schema": {
+            "name": "judge",
+            "schema": {
+                "type": "object",
+                "properties": {
+                    "result": {"type": "string", "enum": ["rude", "neutral", "polite"]},
+                    "rationale": {"type": "string"},
+                },
+                "required": ["result", "rationale"],
+            },
+        },
+    },
+)
+print(completion.choices[0].message.content)
+```
+</CodeGroup>
+
+## Response
+
+An OpenAI `chat.completion`. The verdict rides in `choices[0].message` — as `content` for the JSON-schema, prompted, and direct shapes, or as `tool_calls` for the function-calling shape.
+
+```json
+{
+  "id": "evalcmpl-7a1b2c3d4e5f6071",
+  "object": "chat.completion",
+  "created": 0,
+  "model": "tone",
+  "system_fingerprint": "sp_3",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "{\"result\": \"polite\", \"rationale\": \"tone: polite.\"}"
+      },
+      "finish_reason": "stop"
+    }
+  ],
+  "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
+}
+```
+
+| Field | Notes |
+|---|---|
+| `id` | `evalcmpl-` followed by a fingerprint of the **whole request** — the judge and the content under judgment together. An identical request reproduces the same `id`; different content yields a different one. |
+| `model` | The resolved judge handle: the request's `model` with any OpenAI-style prefix stripped, and a catalog alias pinned to its current version (for example `a8` → `a8-1-0`). This is the model that actually computed the verdict. |
+| `system_fingerprint` | Identifies the state of that model when the verdict was computed. Together, `(model, system_fingerprint)` pin a reproduction — the same pair always yields the same verdict. |
+| `choices[0].message` | The verdict: `content` (JSON or a bare value) or `tool_calls`. |
+| `finish_reason` | Always `stop`. |
+| `created` | Always `0` — the reply is deterministic and carries no wall-clock time. |
+| `usage` | Always zero. No tokens are generated; the verdict is scored, not generated. |
+
+For a function-calling request, the message instead carries the tool call:
+
+```json
+{
+  "role": "assistant",
+  "content": null,
+  "tool_calls": [
+    {
+      "id": "call_0",
+      "type": "function",
+      "function": {"name": "rate", "arguments": "{\"choice\": \"B\", \"reasons\": \"helpfulness: scored 48/100.\"}"}
+    }
+  ]
+}
+```
+
+### Response headers
+
+Every response — success **and** error — carries a correlation handle, so a call can be found later in your own logs or when you reach out for support.
+
+| Header | When | Meaning |
+|---|---|---|
+| `x-request-id` | Always | A server-minted id for this request. Quote it when reporting an issue; it also rides the error body. |
+| `x-trace-id` | When request tracing is enabled | The handle that locates this exact request in the platform's traces. |
+
+To tie a verdict back to your own run, send a correlation id on the request: `X-Session-Id` groups a run and `X-Client-Request-Id` tags a single call. Both are recorded alongside the request so it stays findable by either.
+
+### Determinism
+
+The same request returns the same verdict and the same `id`, every time — the scoring path runs no language model. The response's `model` and `system_fingerprint` name the exact model and state that produced the verdict; pin the judge's underlying [model version](/concepts/versions) for a fully frozen judge.
+
+## Failure modes
+
+Errors use the OpenAI error envelope, not the [`/v1`](/api-reference/introduction) one. The body carries the `request_id` (the same value as the `x-request-id` header), since error bodies are often captured without their headers:
+
+```json
+{ "error": { "message": "request has no messages", "type": "UndecodableRequest", "request_id": "req_…" } }
+```
+
+| Status | `type` | Meaning |
+|---|---|---|
+| `401` | `AuthenticationError` | Missing or invalid API key. |
+| `403` | `Forbidden` | The key is not permitted to run evals. |
+| `400` | `invalid_request_error` | The `model` field is missing or names no usable judge. |
+| `422` | `UndecodableRequest` | The request has no messages, or no content the endpoint can read. |
+| `422` | `CompileError` | The judge's instructions could not be analyzed into a scorable criterion. |
+| `422` | `CannotEncode` | The declared schema has no field the verdict can bind to. |
+| `422` | `RouterError` | The criterion compiled but could not be resolved to a verdict. |
+
+Eval frameworks model judge errors as first-class outcomes, so the endpoint returns a typed error rather than inventing a verdict.
+
+## Rate limits
+
+The endpoint is not separately rate-limited at launch.
+
+## Next
+
+<Columns cols={2}>
+  <Card title="How it works" icon="diagram-project" href="/evals/how-it-works">
+    Request shapes, verdict projection, and determinism.
+  </Card>
+  <Card title="MLflow" icon="plug" href="/evals/mlflow">
+    Wire it into an MLflow eval.
+  </Card>
+</Columns>

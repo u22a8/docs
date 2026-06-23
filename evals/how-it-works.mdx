@@ -1,0 +1,86 @@
+---
+title: "How the eval judge works"
+description: "The endpoint reads an OpenAI judge request, scores the content against a trait-scoring model, and projects the verdict back onto the shape the request declared — deterministically."
+icon: "diagram-project"
+---
+
+## Definition
+
+The evals endpoint is a codec between two contracts: an **OpenAI judge request** on one side and a [trait-scoring model](/concepts/models) on the other. It reads what a judge is asking for — the criteria, the content under judgment, and the declared output shape — scores the content against a trait-scoring model, and returns the verdict in the request's own shape. No language model runs when the verdict is computed.
+
+## Mechanism
+
+```mermaid
+flowchart LR
+  J["Framework judge<br/>(criteria + schema)"] -->|"OpenAI chat request"| E
+  subgraph E["evals endpoint"]
+    direction TB
+    R["read the request shape"] --> S["score content against<br/>a trait-scoring model"]
+    S --> P["project the score onto<br/>the declared shape"]
+  end
+  E -->|"chat.completion reply"| V["Verdict in the<br/>requested shape"]
+```
+
+### Request shapes
+
+A judge declares how it wants the verdict back. The endpoint detects the shape from the request and returns the verdict the matching way — so the framework parses the reply with the code it already has.
+
+| Shape | How the judge declares it | How the verdict comes back | Frameworks |
+|---|---|---|---|
+| **JSON schema** | `response_format` with a `json_schema` | A JSON object in the message content | MLflow, LangChain structured output, DeepEval |
+| **Tool call** | `tools` (or legacy `functions`) + a forced call | A `tool_calls` entry with JSON arguments | Braintrust / autoevals |
+| **Prompted schema** | A JSON schema fenced in the prompt | A JSON object in the message content | OSS / prompt-only judges |
+| **Direct** | A plain question, no schema | A bare value in the message content | Ad-hoc judges |
+
+The criteria live in the system (or user) message; the content under judgment lives in the user message. The endpoint reads both regardless of which framework sent them — the per-framework differences are only in where the schema sits.
+
+### Verdict projection
+
+The verdict is the trait-scoring model's universal [score](/concepts/score-card) (0–100) and [tier](/concepts/tiers) label, projected onto the type of the field the schema asks for. The field that receives the verdict is the one named like a result — `result`, `score`, `value`, `rating`, `grade`, `choice`, `verdict`, `passed`, and similar — or, absent such a name, the first non-rationale field.
+
+| Declared field type | Projection |
+|---|---|
+| `enum` | The verdict's category, matched to a declared value (case- and separator-insensitive). For an ordered set of grades, the score buckets across the values. |
+| `boolean` | `true` for the upper half of the score (≥ 50 of 100), or an affirmative label such as `pass` / `yes` / `correct`. |
+| `integer` / `number` | The 0–100 score mapped onto the field's `minimum`–`maximum` range, clamped and rounded. With no bounds declared, an `integer` field gets the raw 0–100 score and a `number` field a 0–1 fraction. |
+| `string` | The tier label, or a pass/fail word. |
+| a rationale-named field (`reason`, `rationale`, `explanation`, …) | A deterministic one-line summary of the score. |
+
+For a **comparative** judge — A vs B, or a ranking — the winning candidate's label fills an `enum` or string field and the full order fills an `array` field; a boolean or numeric field still reads the winner's own grade.
+
+The rationale is **derived from the score**, not generated. It states the concept and where the score landed; it is reproducible because the score is.
+
+### The `model` field
+
+The `model` in the request names the judge within your account. Common OpenAI-style prefixes (`openai:/`, `openai/`, `openai:`) are stripped, so `openai:/answer-quality` and `answer-quality` name the same judge. The name groups everything the endpoint learns about that judge; pick a stable, descriptive one per distinct judge. The reply's `model` reports the resolved handle the verdict was computed against — a catalog alias comes back pinned to its version (`a8` → `a8-1-0`).
+
+### Determinism
+
+The first time the endpoint sees a judge, it analyzes the judge's instructions and declared schema once and caches a plan keyed to that judge. Every later call to the same judge reuses the plan and is answered by the trait-scoring model — there is no language model in the scoring path. Three things a caller can rely on:
+
+- The same request returns the same verdict, byte-for-byte.
+- The response `id` (`evalcmpl-…`) is a fingerprint of the **whole request** — the judge plus the content under judgment — so an identical request reproduces the same `id`, and different content gets a different one.
+- The reply names what judged: `model` is the resolved model (a catalog alias pinned to its version), and `system_fingerprint` is its state. The pair `(model, system_fingerprint)` pins a reproduction.
+
+For a fully frozen judge, pin the underlying model to a [version](/concepts/versions): the verdict is then a pure function of the input and that version. Each reply also carries an `x-request-id` header — and an `x-trace-id` when tracing is on — the handle to find that exact call later; see [the reference](/evals/reference#response-headers).
+
+## Interpretation
+
+Reach for this endpoint when an eval's judge should be **cheap, fast, and reproducible** — regression suites that must not drift between runs, online monitors that score every production trace, and any judge re-run often enough that an LLM judge's cost or variance becomes the bottleneck. The verdict is comparable within a judge across runs and across time (for a pinned version); it is not comparable across different judges, the same rule that holds for scores [across trait types](/concepts/score-types).
+
+## Edge cases
+
+- **New judge, no history.** A judge the endpoint has never scored against still returns a deterministic verdict; it refines as it observes more inputs, but each pinned version stays reproducible.
+- **Low confidence.** When the content sits where the model cannot judge reliably, it reports low [confidence](/concepts/confidence) rather than inventing a crisp verdict.
+- **What it does not do.** The endpoint *judges* content; it does not *generate* it. Fields that ask for free-form rewrites or corrected answers, extraction of items from scratch (for example, listing claims the request did not supply), and judges that need to walk an agent's execution trace step by step are out of scope at launch. A request the endpoint cannot decode returns a typed error rather than a guessed verdict — see [the reference](/evals/reference#failure-modes).
+
+## Related
+
+<Columns cols={2}>
+  <Card title="Reference" icon="code" href="/evals/reference">
+    The endpoint contract: request, response, and failure modes.
+  </Card>
+  <Card title="Score card" icon="table-list" href="/concepts/score-card">
+    The score, tier, and confidence the verdict is projected from.
+  </Card>
+</Columns>

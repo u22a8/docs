@@ -1,0 +1,69 @@
+---
+title: "MLflow"
+description: "Use a deterministic U22A8 judge as an MLflow GenAI scorer."
+icon: "plug"
+---
+
+MLflow's `make_judge` builds an LLM-as-judge from a prompt and a model URI. Point that judge at the evals endpoint and it scores deterministically against a [trait-scoring model](/concepts/models) instead of calling a language model. Requires `mlflow>=3.11.1` — the release that added a custom `base_url` to `make_judge`.
+
+<Steps>
+  <Step title="Set the key">
+    The OpenAI provider MLflow uses for `openai:/` URIs reads `OPENAI_API_KEY`. Set it to your U22A8 key:
+
+    ```bash
+    export OPENAI_API_KEY="$U22A8_API_KEY"
+    ```
+  </Step>
+  <Step title="Build the judge against the endpoint">
+    Use the `openai:/` scheme and set `base_url` to the endpoint. MLflow sends the judge request through `base_url` **verbatim** — it does not append `/chat/completions` — so give the full path. The part after `openai:/` names the judge in your account.
+
+    ```python
+    from mlflow.genai import make_judge
+
+    answer_quality = make_judge(
+        name="answer_quality",
+        instructions=(
+            "Rate how well the response in {{ outputs }} answers the "
+            "question in {{ inputs }} on a scale of 1 to 5."
+        ),
+        model="openai:/answer-quality",
+        base_url="https://u22a8.ai/eval/v1/chat/completions",
+        feedback_value_type=int,
+    )
+    ```
+  </Step>
+  <Step title="Evaluate">
+    Use the judge like any other scorer.
+
+    ```python
+    import mlflow
+
+    result = mlflow.genai.evaluate(
+        data=[
+            {
+                "inputs": {"question": "What is the capital of France?"},
+                "outputs": {"answer": "Paris is the capital of France."},
+            }
+        ],
+        scorers=[answer_quality],
+    )
+    ```
+  </Step>
+</Steps>
+
+The judge emits an MLflow `Feedback`: the `value` is the verdict (here, an integer 1–5 projected from the model's score), and the `rationale` is a deterministic summary. The judge's `feedback_value_type` — `int`, `float`, `bool`, `str`, or a `Literal[...]` — sets the verdict field's type, which the endpoint [projects onto](/evals/how-it-works#verdict-projection) automatically.
+
+<Note>
+Built-in judges that need to walk an agent's execution trace step by step are out of scope for the endpoint at launch — see the [limitations](/evals/how-it-works#edge-cases). Pointwise judges over `{{ inputs }}`, `{{ outputs }}`, and `{{ expectations }}` work as shown.
+</Note>
+
+## Next
+
+<Columns cols={2}>
+  <Card title="How it works" icon="diagram-project" href="/evals/how-it-works">
+    What the endpoint does with the judge's instructions and schema.
+  </Card>
+  <Card title="Endpoint reference" icon="code" href="/evals/reference">
+    Request and response shapes.
+  </Card>
+</Columns>
